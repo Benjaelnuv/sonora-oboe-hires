@@ -1,0 +1,25 @@
+{
+  "id": "N6_HELIUM_4",
+  "status": "failed",
+  "tests_passed": 13,
+  "tests_failed": 1,
+  "defects_found": [
+    {
+      "id": "DEF-H4-01",
+      "severity": "high",
+      "file": "app/src/main/kotlin/org/hiresplayer/core/audio/AudioHeaderParser.kt",
+      "line": 199,
+      "summary": "Desbordamiento de entero Int de 32 bits en parseWav() cuando chunkSize=Int.MAX_VALUE: offset += chunkSize + (chunkSize and 1) vuelve negativo a offset y provoca StringIndexOutOfBoundsException en la línea 180."
+    },
+    {
+      "id": "DEF-H4-02",
+      "severity": "high",
+      "file": "app/src/main/kotlin/org/hiresplayer/core/audio/AudioHeaderParser.kt",
+      "line": 311,
+      "summary": "Desbordamiento de entero Int de 32 bits en parseVorbisComments() (línea 311 vendorLen y línea 320 itemLen) cuando el tamaño declarado es Int.MAX_VALUE, provocando IndexOutOfBoundsException y StringIndexOutOfBoundsException no controladas."
+    }
+  ],
+  "report_path": "docs/qa/persona_4_age_35_40.md",
+  "test_file": "app/src/test/kotlin/org/hiresplayer/qa/Persona35to40LocalMitOpenSourceTest.kt",
+  "notes": "Camila (38 años): 13/14 pruebas aprobadas (LICENSE MIT, SPDX en Kotlin/C++, cero telemetría/trackers, aislamiento puro Kotlin en core, localOnlyMode=true por defecto, isLocalUri, seguridad M3U8, filtros, round-trip JSON de favoritos y archivos vacíos/truncados). 1 prueba fallida detectando 2 defectos reales de desbordamiento de enteros en AudioHeaderParser.kt ante WAV/FLAC malformados."
+}

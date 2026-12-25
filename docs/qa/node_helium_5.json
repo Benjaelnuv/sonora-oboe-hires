@@ -1,0 +1,13 @@
+{
+  "id": "N6_HELIUM_5",
+  "status": "failed",
+  "tests_passed": 11,
+  "tests_failed": 2,
+  "defects_found": [
+    "DEF-H5-01: PlayerController.next() (app/src/main/kotlin/org/hiresplayer/core/player/PlayerController.kt:285-290) llama a openCurrentTrackStream() antes de comprobar state == PlaybackState.PLAYING; como openCurrentTrackStream() (linea 467) asigna state = PlaybackState.READY, la condicion siempre es falsa en llamadas manuales (autoAdvance=false) y la reproduccion se detiene en READY.",
+    "DEF-H5-02: PlayerController.previous() (app/src/main/kotlin/org/hiresplayer/core/player/PlayerController.kt:310-314) sobrescribe state = PlaybackState.READY dentro de openCurrentTrackStream() antes de evaluar if (state == PlaybackState.PLAYING), y tampoco restaura state = PlaybackState.PLAYING tras engine.start(), cortando el audio al retroceder de pista con positionMs <= 3000 ms."
+  ],
+  "report_path": "docs/qa/persona_5_age_41_45.md",
+  "test_file": "app/src/test/kotlin/org/hiresplayer/qa/Persona41to45AccessibilityPlaybackTest.kt",
+  "notes": "Suite QA de Roberto (44 años) ejecutada en build/test-run/helium-5: 13 pruebas (11 aprobadas, 2 fallidas por defectos reales en PlayerController.next() y PlayerController.previous() al sobrescribir PlaybackState.PLAYING con READY dentro de openCurrentTrackStream()). Accesibilidad [14sp..32sp], ventana de letras, highContrast/reducedMotion, offset ±50 ms, sleep timer, loop A-B, favoritos JSON, historial tope 50 y cumplimiento MIT/local-only aprobados."
+}

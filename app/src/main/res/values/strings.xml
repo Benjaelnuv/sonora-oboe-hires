@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SonoraOboe</string>
+    <string name="tab_player">Reproductor</string>
+    <string name="tab_lyrics">Letras</string>
+    <string name="tab_spectrogram">Espectrograma</string>
+    <string name="tab_library">Biblioteca y EQ</string>
+    <string name="badge_local_mode">MODO 100% LOCAL · MIT</string>
+    <string name="btn_resync_lyrics">Sincronizar</string>
+    <string name="ytm_compare_title">Verificación contra YouTube Music</string>
+    <string name="notification_channel_name">Reproducción Hi-Res</string>
+</resources>

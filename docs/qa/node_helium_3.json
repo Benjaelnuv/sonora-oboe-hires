@@ -1,0 +1,12 @@
+{
+  "id": "N6_HELIUM_3",
+  "status": "failed",
+  "tests_passed": 59,
+  "tests_failed": 1,
+  "defects_found": [
+    "DEF-HELIUM3-01: app/src/main/kotlin/org/hiresplayer/core/player/PlayerController.kt (líneas 285-290 en next() y 310-314 en previous(); openCurrentTrackStream() línea 467): openCurrentTrackStream() sobrescribe state = PlaybackState.READY antes de evaluar si estaba en PLAYING, provocando que transiciones manuales next() y previous() detengan el motor Oboe y no llamen a engine.start(). Reproducido en Persona29to34HiResOboeTest.testSampleRateSwitchingAcrossHiResQueue."
+  ],
+  "report_path": "docs/qa/persona_3_age_29_34.md",
+  "test_file": "app/src/test/kotlin/org/hiresplayer/qa/Persona29to34HiResOboeTest.kt; tests/native/test_persona_29_34_oboe_hires.cpp",
+  "notes": "Persona Diego (31 años, 29-34: Audiófilo Hi-Res, DAC USB y Google Oboe). Desglose: Kotlin: 13/14, C++17: 46/46 (Total: 59 aprobados, 1 fallido). C++17 nativo (OboeAudioEngine, HiResDspProcessor, LockFreeRingBuffer, SpectrogramAnalyzer) 100% en verde; 1 fallo genuino en Kotlin por bug de estado en PlayerController.next()/previous()."
+}

@@ -1,0 +1,12 @@
+{
+  "id": "N6_HELIUM_2",
+  "status": "failed",
+  "tests_passed": 13,
+  "tests_failed": 1,
+  "defects_found": [
+    "DEF-01 (Alta): app/src/main/kotlin/org/hiresplayer/core/ytmusic/YouTubeMusicIntegration.kt:252-284 (YouTubeMusicSpectrogramComparator.compareInternal) alinea los espectros por índice crudo de bin en lugar de frecuencia en Hz. Al comparar un máster local de 96 kHz contra una captura real de YouTube Music a 48 kHz de la misma canción (fftSize=4096), la correlación sub-16 kHz cae a 0.074 (< 0.72) y arroja falsamente DIFFERENT_MASTER_OR_TRACK_MISMATCH (reproducido por valentinaCompares96kHzLocalMasterAgainst48kHzCapturedYouTubeMusicStream)."
+  ],
+  "report_path": "docs/qa/persona_2_age_23_28.md",
+  "test_file": "app/src/test/kotlin/org/hiresplayer/qa/Persona23to28YtMusicSpectrogramTest.kt",
+  "notes": "Ejecutadas 14 pruebas JUnit 4 para Valentina (25 años, productora musical) en entorno aislado build/test-run/helium-2: 13 aprobadas (cortes 16/20/22.05/40 kHz, Blackman-Harris vs Hann, fake upsampled 96 kHz, perfiles lossy 128/192/256/320k, comparador diferencial con mismo sample rate, perfil offline YTM, parseSearchResponseJson, bloqueo estricto localOnlyMode=true, silencio/FFT/WAV 24-bit) y 1 fallida por defecto real en YouTubeMusicSpectrogramComparator.compareInternal al comparar frecuencias de muestreo distintas (96 kHz vs 48 kHz)."
+}

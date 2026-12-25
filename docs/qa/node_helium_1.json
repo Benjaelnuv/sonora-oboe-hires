@@ -1,0 +1,13 @@
+{
+  "id": "N6_HELIUM_1",
+  "status": "failed",
+  "tests_passed": 13,
+  "tests_failed": 1,
+  "defects_found": [
+    "DEF-HELIUM1-01 (Alta): PlayerController.previous() (app/src/main/kotlin/org/hiresplayer/core/player/PlayerController.kt:310-314) llama a openCurrentTrackStream() antes de comprobar `if (state == PlaybackState.PLAYING)`, sobrescribiendo `state` a `PlaybackState.READY` (línea 467) e impidiendo llamar a `engine.start()`, por lo que la reproducción se detiene al retroceder de pista. Reproducido en `Persona18to22LyricsUiTest.repeatModesOffAllOneControlTrackEndAndWrapAround`.",
+    "DEF-HELIUM1-02 (Alta): PlayerController.next(autoAdvance = false) (app/src/main/kotlin/org/hiresplayer/core/player/PlayerController.kt:285-290) presenta el mismo defecto hermano: openCurrentTrackStream() sobrescribe `state = PlaybackState.READY` antes de evaluar `if (state == PlaybackState.PLAYING || autoAdvance)`, deteniendo la reproducción en salto manual mientras está PLAYING."
+  ],
+  "report_path": "docs/qa/persona_1_age_18_22.md",
+  "test_file": "app/src/test/kotlin/org/hiresplayer/qa/Persona18to22LyricsUiTest.kt",
+  "notes": "Suite de 14 pruebas para Mateo (19 años): 13 aprobadas (LRC/ELRC, estribillos multi-timestamp, texto plano/vacío, tap-to-seek con offsetMs, scroll manual con período de gracia de 3500 ms, fuente móvil 14-32 sp, búsqueda rápida, shuffle determinista y edición/reordenamiento de cola) y 1 fallida por defecto real en PlayerController.previous() (y hermano en next(autoAdvance = false)) que pierde el estado PLAYING tras openCurrentTrackStream()."
+}
