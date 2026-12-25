@@ -1,13 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_primary">#0B0E14</color>
-    <color name="bg_surface">#141924</color>
-    <color name="bg_card">#1B2231</color>
-    <color name="accent_cyan">#22D3EE</color>
-    <color name="accent_amber">#F59E0B</color>
-    <color name="accent_emerald">#10B981</color>
-    <color name="accent_rose">#F43F5E</color>
-    <color name="text_primary">#F3F4F6</color>
-    <color name="text_secondary">#9CA3AF</color>
-    <color name="divider">#2A3346</color>
+    <!-- Mornye-inspired Material 3 Expressive Dark Tokens (WCAG 2.2 AA verified) -->
+    <color name="bg_primary">#11140F</color>
+    <color name="bg_surface">#191D16</color>
+    <color name="bg_card">#282B24</color>
+    <color name="accent_primary">#A9D291</color>
+    <color name="primary_container">#2D4F1C</color>
+    <color name="on_primary_container">#C5EFAB</color>
+    <color name="secondary_container">#3E4A35</color>
+    <color name="accent_hires">#A0CFD0</color>
+    <color name="status_authentic">#7DDA89</color>
+    <color name="status_warning">#F2C96B</color>
+    <color name="status_danger">#FF8A80</color>
+    <color name="text_primary">#E1E4D9</color>
+    <color name="text_secondary">#C3C8BB</color>
+    <color name="divider">#43483E</color>
+    <color name="border_control">#8D9286</color>
 </resources>

@@ -1,0 +1,7 @@
+FMA_L1 scale=small fw=android-native ui=1 cache=active
+STACK in=android-sdk-35 use=kotlin-canvas,custom-views,m3-expressive-tokens,wcag-2.2-aa no=emoji-buttons,purple-glow,card-slop
+ARCH mornye-m3-expressive-audio: Material 3 Expressive audio player inspired by Mornye with tonal sage/teal, cover hero, wavy seek, and floating bars.
+LAY Now Playing gradient hero cover + morphing play/pause + floating mini-player + floating pill bottom nav.
+TOK Dark #11140F/#E1E4D9/#A9D291 + Light #F8FAF0/#191D16/#3A5D28 + AAA; primary/secondary containers >=4.5:1.
+ANTH 2 fonts (sans-serif-medium editorial + monospace telemetry) <=75ch; 1 focal hero cover; 0 purple-glow/card-slop.
+A11Y >=4.5:1 txt, >=3:1 UI, 2dp focus-visible, >=48dp touch target, reduced-motion respected.

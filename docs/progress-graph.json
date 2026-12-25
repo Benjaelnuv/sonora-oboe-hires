@@ -2,7 +2,7 @@
   "project": "SonoraOboe",
   "license": "MIT",
   "mode": "100% Local-First",
-  "updated_at": "2026-12-25T15:33:34+00:00",
+  "updated_at": "2026-12-25T17:54:26+00:00",
   "nodes": [
     {
       "id": "N0_INIT",
@@ -51,10 +51,10 @@
       "model_tier": "executor",
       "age_range": "N/A",
       "status": "done",
-      "tests_passed": 0,
+      "tests_passed": 9,
       "tests_failed": 0,
-      "notes": "UI SDK 35, OboeJniBridge + fallback AudioTrack float, MainActivity beta 1.0 ticker 100ms, cero warnings.",
-      "updated_at": "2026-12-25T15:22:37+00:00"
+      "notes": "Rediseño Mornye Material 3 Expressive (MornyeArtworkView, barra ondulada, Play/Pause morphing, Mini-Player y barra flotante) + DesignSystemComplianceTest 9/9 WCAG AA/AAA.",
+      "updated_at": "2026-12-25T17:54:25+00:00"
     },
     {
       "id": "N4_BUILD_VERIFY",
@@ -208,10 +208,10 @@
       "model_tier": "executor",
       "age_range": "18-45",
       "status": "done",
-      "tests_passed": 140,
+      "tests_passed": 149,
       "tests_failed": 0,
-      "notes": "Corrida limpia final: 78 JUnit4 + 62 C++17 CTest (140/140 PASS), 0 warnings, aapt2 + Kotlin SDK 35 OK.",
-      "updated_at": "2026-12-25T15:32:32+00:00"
+      "notes": "Corrida limpia post-rediseño Mornye: 87/87 JUnit4 + 62/62 C++17 CTest (149/149 PASS, 0 warnings).",
+      "updated_at": "2026-12-25T17:54:26+00:00"
     },
     {
       "id": "N9_RELEASE_APK",
@@ -223,8 +223,8 @@
       "status": "done",
       "tests_passed": 0,
       "tests_failed": 0,
-      "notes": "APK release firmado v3 verificado (apksigner Verifies, versionName='beta 1.0', fallback AudioTrack PCM_FLOAT).",
-      "updated_at": "2026-12-25T15:33:34+00:00"
+      "notes": "APK beta 1.0.apk (717 KB, v3 signed, SHA-256 d349784d3a6e998b7474efde91975c0aa8fc781b123cb7b8b25c338cbbf0d041).",
+      "updated_at": "2026-12-25T17:54:26+00:00"
     }
   ],
   "edges": [
