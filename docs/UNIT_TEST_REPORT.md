@@ -5,28 +5,30 @@
 - **Licencia:** MIT (`SPDX-License-Identifier: MIT` verificado en todos los archivos `.kt`, `.cpp` y `.h`)
 - **Arquitectura:** Kotlin puro (`org.hiresplayer.core`, 0 imports `android.*`) + Android SDK 35 + motor nativo C++17 Google Oboe (100% Local-First)
 - **Orquestación:** Neon QA Lead (`N5_NEON_ORCHESTRATOR`) → 5 subagentes Helium en paralelo (`N6_HELIUM_1`..`N6_HELIUM_5`, rango etario 18–45 años) → Consolidación y fixes (`N7_NEON_CONSOLIDATION`)
-- **Estado final tras correcciones:** **APROBADO 100% (140 / 140 verificaciones OK, 0 fallidas, 0 ignoradas)**
+- **Estado final tras correcciones y auditoría multi-skill:** **APROBADO 100% (158 / 158 verificaciones OK, 0 fallidas, 0 ignoradas, 0 warnings)**
 
 ---
 
 ## 1. Resumen Ejecutivo
 
-| Capa / Suite | Ejecución inicial (pre-fix) | Ejecución final (post-fix) | Tiempo | Estado |
+| Capa / Suite | Ejecución inicial (pre-fix) | Ejecución final (post-auditoría) | Tiempo | Estado |
 | --- | ---: | ---: | ---: | --- |
 | Validación Android `aapt2` + `R.java` | PASS | PASS | — | OK |
-| Núcleo Kotlin puro (`org.hiresplayer.core`, 13 archivos, 0 `android.*`) | PASS | PASS | — | OK |
-| Compilación Android + Core Kotlin (SDK 35, 20 archivos) | PASS | PASS | — | OK |
-| `org.hiresplayer.core.CoreBaselineTest` (JUnit 4) | 9 / 9 | **9 / 9** | 624 ms | PASS |
-| `org.hiresplayer.qa.Persona18to22LyricsUiTest` (Helium 1 — Mateo, 19a) | 13 / 14 (1 fail) | **14 / 14** | 34 ms | PASS |
-| `org.hiresplayer.qa.Persona23to28YtMusicSpectrogramTest` (Helium 2 — Valentina, 25a) | 13 / 14 (1 fail) | **14 / 14** | 1601 ms | PASS |
+| Núcleo Kotlin puro (`org.hiresplayer.core`, 15 archivos, 0 `android.*`) | PASS | PASS | — | OK |
+| Compilación Android + Core Kotlin (SDK 35, 26 archivos, 0 warnings) | PASS | PASS | — | OK |
+| `org.hiresplayer.core.CoreBaselineTest` (JUnit 4) | 9 / 9 | **9 / 9** | 600 ms | PASS |
+| `org.hiresplayer.core.DesignSystemComplianceTest` (JUnit 4) | — | **9 / 9** | 18 ms | PASS |
+| `org.hiresplayer.core.SkillsAuditRegressionTest` (JUnit 4) | — | **6 / 6** | 22 ms | PASS |
+| `org.hiresplayer.qa.Persona18to22LyricsUiTest` (Helium 1 — Mateo, 19a) | 13 / 14 (1 fail) | **14 / 14** | 30 ms | PASS |
+| `org.hiresplayer.qa.Persona23to28YtMusicSpectrogramTest` (Helium 2 — Valentina, 25a) | 13 / 14 (1 fail) | **14 / 14** | 1588 ms | PASS |
 | `org.hiresplayer.qa.Persona29to34HiResOboeTest` (Helium 3 — Diego, 31a, Kotlin) | 13 / 14 (1 fail) | **14 / 14** | 11 ms | PASS |
-| `org.hiresplayer.qa.Persona35to40LocalMitOpenSourceTest` (Helium 4 — Camila, 38a) | 13 / 14 (1 fail) | **14 / 14** | 132 ms | PASS |
-| `org.hiresplayer.qa.Persona41to45AccessibilityPlaybackTest` (Helium 5 — Roberto, 44a) | 11 / 13 (2 fail) | **13 / 13** | 46 ms | PASS |
-| **Subtotal JUnit 4 (6 clases)** | **72 / 78** (6 fail) | **78 / 78** (0 fail) | — | **PASS** |
-| C++17 `OboeEngineBaseTests` (`test_oboe_engine`) | 16 / 16 | **16 / 16** | 0.16 s | PASS |
+| `org.hiresplayer.qa.Persona35to40LocalMitOpenSourceTest` (Helium 4 — Camila, 38a) | 13 / 14 (1 fail) | **14 / 14** | 192 ms | PASS |
+| `org.hiresplayer.qa.Persona41to45AccessibilityPlaybackTest` (Helium 5 — Roberto, 44a) | 11 / 13 (2 fail) | **13 / 13** | 51 ms | PASS |
+| **Subtotal JUnit 4 (8 clases)** | **72 / 78** (6 fail) | **93 / 93** (0 fail) | — | **PASS** |
+| C++17 `OboeEngineBaseTests` (`test_oboe_engine`) | 16 / 16 | **19 / 19** | 0.16 s | PASS |
 | C++17 `Persona29to34OboeHiResTests` (`test_persona_29_34_oboe_hires`) | 46 / 46 | **46 / 46** | 0.03 s | PASS |
-| **Subtotal C++17 CTest (2 ejecutables)** | **62 / 62** (0 fail) | **62 / 62** (0 fail) | 0.20 s | **PASS** |
-| **TOTAL GLOBAL** | **134 / 140** (6 fail) | **140 / 140** (0 fail) | — | **PASS** |
+| **Subtotal C++17 CTest (2 ejecutables)** | **62 / 62** (0 fail) | **65 / 65** (0 fail) | 0.19 s | **PASS** |
+| **TOTAL GLOBAL** | **134 / 140** (6 fail) | **158 / 158** (0 fail) | — | **PASS** |
 
 > Nota sobre el descubrimiento inicial de Helium (5 nodos `N6_HELIUM_1..5` únicamente): **109 aprobadas / 6 fallidas** (115 pruebas entre Kotlin y C++17), que identificaron **3 causas raíz reales** en producción (5 defectos reportados con solapamiento en `PlayerController.kt` entre Helium 1, 3 y 5). Tras las correcciones quirúrgicas, las 5 suites Helium pasan **115 / 115 (0 fallos)** y la regresión completa con línea base pasa **140 / 140 (0 fallos)**.
 

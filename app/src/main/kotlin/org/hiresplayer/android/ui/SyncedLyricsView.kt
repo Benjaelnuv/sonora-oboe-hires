@@ -5,22 +5,27 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.View
+import org.hiresplayer.core.lyrics.LyricLayoutEngine
 import org.hiresplayer.core.lyrics.LyricLine
 import org.hiresplayer.core.lyrics.LyricsScrollController
+import org.hiresplayer.core.lyrics.WrappedLyricBlock
 import org.hiresplayer.core.model.AccessibilityConfig
 import org.hiresplayer.core.theme.SonoraDesignTokens
 import org.hiresplayer.core.theme.StudioColorTokens
+import org.hiresplayer.core.theme.StudioTypographySpec
 import kotlin.math.abs
 
 /**
- * Editorial left-aligned synchronized lyrics view (`studio-hires-mastering-console`).
- * Features real multi-line word wrapping (<=65ch measure), vermilion active rail,
- * ELRC word-by-word karaoke highlight, smooth scroll honoring `reducedMotion`,
- * top/bottom edge fade, manual scroll grace period, and tap-to-seek.
+ * Editorial left-aligned synchronized lyrics view powered by pure Kotlin [LyricLayoutEngine].
+ * Guarantees dynamic multi-line wrapping with zero arbitrary 2-line truncation, zero vertical
+ * overlap across `14sp..32sp` accessible font sizes, full-block active tonal rail, ELRC word-by-word
+ * karaoke highlight, accurate tap-to-seek hit-testing, and `2dp` keyboard focus ring.
  */
 class SyncedLyricsView(context: Context) : View(context) {
 
@@ -48,10 +53,16 @@ class SyncedLyricsView(context: Context) : View(context) {
     private var touchStartY: Float = 0f
     private var lastTouchY: Float = 0f
     private var isDragging: Boolean = false
+    private var lastBlocks: List<WrappedLyricBlock> = emptyList()
+    private var lastScrollTranslateY: Float = 0f
+    private var lastFadeHeightPx: Float = -1f
+    private var lastTopFadeShader: LinearGradient? = null
+    private var lastBottomFadeShader: LinearGradient? = null
+    private var lastFadeBgColor: Int = 0
 
     private val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.LEFT
-        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
     private val inactivePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.LEFT
@@ -59,29 +70,42 @@ class SyncedLyricsView(context: Context) : View(context) {
     }
     private val karaokeHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.LEFT
-        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
     private val railPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val timestampPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.RIGHT
         typeface = Typeface.MONOSPACE
+        fontFeatureSettings = "tnum"
+    }
+    private val focusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
     }
     private val fadePaint = Paint()
-
-    // Cached layout centers for accurate tap-to-seek on wrapped lines
-    private var lineTops: FloatArray = FloatArray(0)
-    private var lineBottoms: FloatArray = FloatArray(0)
+    private val railRect = RectF()
+    private val focusRect = RectF()
 
     init {
         updatePaints()
         isClickable = true
+        isFocusable = true
+        contentDescription = "Letras sincronizadas desplazables"
+    }
+
+    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+        invalidate()
     }
 
     fun updatePlaybackPosition(positionMs: Long) {
         playbackPositionMs = positionMs
         val target = controller.findActiveLineIndex(positionMs).coerceAtLeast(0).toFloat()
         if (controller.isAutoScrollActive()) {
-            animatedCenterLine = if (accessibility.reducedMotion) target else (animatedCenterLine + (target - animatedCenterLine) * 0.2f)
+            animatedCenterLine = if (accessibility.reducedMotion) {
+                target
+            } else {
+                animatedCenterLine + (target - animatedCenterLine) * 0.22f
+            }
             manualScrollOffsetLines = animatedCenterLine
             onManualScrollStateChanged?.invoke(true)
         } else {
@@ -104,7 +128,7 @@ class SyncedLyricsView(context: Context) : View(context) {
         activePaint.textSize = basePx * 1.12f
         inactivePaint.textSize = basePx * 0.94f
         karaokeHighlightPaint.textSize = basePx * 1.12f
-        timestampPaint.textSize = StudioUiChrome.spF(context, 10.5f)
+        timestampPaint.textSize = StudioUiChrome.spF(context, 11f)
 
         setBackgroundColor(tokens.bgCanvas)
         activePaint.color = tokens.inkPrimary
@@ -112,9 +136,8 @@ class SyncedLyricsView(context: Context) : View(context) {
         karaokeHighlightPaint.color = tokens.accentPrimary
         railPaint.color = tokens.accentPrimary
         timestampPaint.color = tokens.accentHiRes
+        focusPaint.color = tokens.focusRing
     }
-
-    private fun slotHeightPx(): Float = (activePaint.textSize * 2.25f).coerceAtLeast(StudioUiChrome.dpF(context, 48f))
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -122,115 +145,148 @@ class SyncedLyricsView(context: Context) : View(context) {
         val lines = controller.getLyrics().lines
         if (lines.isEmpty()) {
             canvas.drawText(
-                "Sin letras sincronizadas (.lrc / incrustadas)",
+                "Sin letras sincronizadas (.lrc o incrustadas)",
                 StudioUiChrome.dpF(context, 24f),
                 height / 2f,
                 inactivePaint
             )
+            lastBlocks = emptyList()
+            drawFocusRingIfNeeded(canvas)
             return
         }
 
-        val leftX = StudioUiChrome.dpF(context, 30f)
-        val rightPad = StudioUiChrome.dpF(context, 64f)
+        val leftX = StudioUiChrome.dpF(context, 28f)
+        val rightPad = StudioUiChrome.dpF(context, 68f)
         val maxMeasurePx = StudioUiChrome.dpF(context, 520f)
         val wrapWidth = (width - leftX - rightPad).coerceIn(120f, maxMeasurePx)
+        val verseGapPx = StudioUiChrome.dpF(context, 16f)
+        val minBlockHeightPx = StudioUiChrome.dpF(context, StudioTypographySpec.MIN_TOUCH_TARGET_DP.toFloat())
 
-        val spacing = slotHeightPx()
-        val centerY = height * 0.42f
         val activeIndex = controller.findActiveLineIndex(playbackPositionMs)
-        val activeWordIndex = if (activeIndex >= 0) controller.findActiveWordIndex(activeIndex, playbackPositionMs) else -1
+        val activeWordIndex = if (activeIndex >= 0) {
+            controller.findActiveWordIndex(activeIndex, playbackPositionMs)
+        } else {
+            -1
+        }
         val isAuto = controller.isAutoScrollActive()
         val drawCenter = if (isAuto) animatedCenterLine else manualScrollOffsetLines
 
-        if (lineTops.size != lines.size) {
-            lineTops = FloatArray(lines.size)
-            lineBottoms = FloatArray(lines.size)
-        }
+        val blocks = LyricLayoutEngine.computeBlocks(
+            lines = lines.map { it.text },
+            activeIndex = activeIndex,
+            maxWidthPx = wrapWidth,
+            activeTextSizePx = activePaint.textSize,
+            inactiveTextSizePx = inactivePaint.textSize,
+            verseGapPx = verseGapPx,
+            minTouchHeightPx = minBlockHeightPx,
+            measureActive = { s -> activePaint.measureText(s) },
+            measureInactive = { s -> inactivePaint.measureText(s) }
+        )
+        lastBlocks = blocks
 
-        for (i in lines.indices) {
-            val baseY = centerY + (i - drawCenter) * spacing
-            lineTops[i] = baseY - spacing * 0.5f
-            lineBottoms[i] = baseY + spacing * 0.5f
-            if (baseY < -spacing * 1.5f || baseY > height + spacing * 1.5f) continue
+        val anchorContentY = LyricLayoutEngine.centerYForScrollIndex(blocks, drawCenter)
+        val viewportAnchorY = height * 0.42f
+        val translateY = viewportAnchorY - anchorContentY
+        lastScrollTranslateY = translateY
 
+        val railX = StudioUiChrome.dpF(context, 12f)
+        val railW = StudioUiChrome.dpF(context, 4f)
+        val railPadV = StudioUiChrome.dpF(context, 8f)
+
+        for (block in blocks) {
+            val screenTop = block.topY + translateY
+            val screenBottom = block.bottomY + translateY
+            if (screenBottom < -block.rowStepPx || screenTop > height + block.rowStepPx) continue
+
+            val i = block.lineIndex
             val line = lines[i]
             val isActive = (i == activeIndex)
             val paint = if (isActive) activePaint else inactivePaint
 
             if (isActive) {
-                // Soft rounded 4dp Mornye-style tonal indicator pill
-                val railX = StudioUiChrome.dpF(context, 14f)
-                val railW = StudioUiChrome.dpF(context, 4f)
-                val railRect = android.graphics.RectF(
+                railRect.set(
                     railX,
-                    baseY - paint.textSize * 0.92f,
+                    screenTop + railPadV,
                     railX + railW,
-                    baseY + paint.textSize * 0.34f
+                    (screenBottom - railPadV).coerceAtLeast(screenTop + railPadV + railW)
                 )
                 canvas.drawRoundRect(railRect, railW / 2f, railW / 2f, railPaint)
             }
 
             if (isActive && line.words.isNotEmpty() && activeWordIndex >= 0) {
-                drawWrappedKaraoke(canvas, line, activeWordIndex, leftX, baseY, wrapWidth)
+                drawWrappedKaraoke(
+                    canvas = canvas,
+                    line = line,
+                    activeWordIdx = activeWordIndex,
+                    startX = leftX,
+                    firstBaselineY = block.firstBaselineY + translateY,
+                    rowStep = block.rowStepPx,
+                    maxW = wrapWidth
+                )
             } else {
-                drawWrappedText(canvas, line.text, leftX, baseY, wrapWidth, paint)
+                var baselineY = block.firstBaselineY + translateY
+                for (rowText in block.wrappedRows) {
+                    canvas.drawText(rowText, leftX, baselineY, paint)
+                    baselineY += block.rowStepPx
+                }
             }
 
             if (!isAuto && abs(i - drawCenter) < 0.55f && controller.getLyrics().isSynced) {
                 canvas.drawText(
                     StudioUiChrome.formatDuration(line.timestampMs),
-                    width - StudioUiChrome.dpF(context, 18f),
-                    baseY,
+                    width - StudioUiChrome.dpF(context, 16f),
+                    block.centerY + translateY + timestampPaint.textSize * 0.35f,
                     timestampPaint
                 )
             }
         }
 
-        // Subtle top and bottom scroll edge fade gradients
-        val fadeH = StudioUiChrome.dpF(context, 42f).coerceAtMost(height * 0.2f)
-        val transparent = tokens.bgCanvas and 0x00FFFFFF
-        fadePaint.shader = LinearGradient(0f, 0f, 0f, fadeH, tokens.bgCanvas, transparent, Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, width.toFloat(), fadeH, fadePaint)
-        fadePaint.shader = LinearGradient(0f, height - fadeH, 0f, height.toFloat(), transparent, tokens.bgCanvas, Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, height - fadeH, width.toFloat(), height.toFloat(), fadePaint)
-        fadePaint.shader = null
-    }
-
-    private fun drawWrappedText(canvas: Canvas, text: String, startX: Float, startY: Float, maxW: Float, paint: Paint) {
-        val words = text.split(' ')
-        var currentLine = ""
-        var y = startY
-        val lineStep = paint.textSize * 1.24f
-        var linesDrawn = 0
-        for (word in words) {
-            val candidate = if (currentLine.isEmpty()) word else "$currentLine $word"
-            if (paint.measureText(candidate) <= maxW || currentLine.isEmpty()) {
-                currentLine = candidate
-            } else {
-                canvas.drawText(currentLine, startX, y, paint)
-                currentLine = word
-                y += lineStep
-                linesDrawn++
-                if (linesDrawn >= 2) break
+        // Subtle top and bottom edge fade gradients (cached per height/theme)
+        val fadeH = StudioUiChrome.dpF(context, 40f).coerceAtMost(height * 0.18f)
+        if (fadeH > 0f && height > 0) {
+            if (fadeH != lastFadeHeightPx || tokens.bgCanvas != lastFadeBgColor || lastTopFadeShader == null) {
+                val transparent = tokens.bgCanvas and 0x00FFFFFF
+                lastTopFadeShader = LinearGradient(0f, 0f, 0f, fadeH, tokens.bgCanvas, transparent, Shader.TileMode.CLAMP)
+                lastBottomFadeShader = LinearGradient(0f, height - fadeH, 0f, height.toFloat(), transparent, tokens.bgCanvas, Shader.TileMode.CLAMP)
+                lastFadeHeightPx = fadeH
+                lastFadeBgColor = tokens.bgCanvas
             }
+            fadePaint.shader = lastTopFadeShader
+            canvas.drawRect(0f, 0f, width.toFloat(), fadeH, fadePaint)
+            fadePaint.shader = lastBottomFadeShader
+            canvas.drawRect(0f, height - fadeH, width.toFloat(), height.toFloat(), fadePaint)
+            fadePaint.shader = null
         }
-        if (currentLine.isNotEmpty() && linesDrawn < 2) {
-            canvas.drawText(currentLine, startX, y, paint)
-        }
+
+        drawFocusRingIfNeeded(canvas)
     }
 
-    private fun drawWrappedKaraoke(canvas: Canvas, line: LyricLine, activeWordIdx: Int, startX: Float, startY: Float, maxW: Float) {
+    private fun drawFocusRingIfNeeded(canvas: Canvas) {
+        if (!isFocused) return
+        val stroke = StudioUiChrome.dpF(context, StudioTypographySpec.FOCUS_RING_DP.toFloat()).coerceAtLeast(2f)
+        focusPaint.strokeWidth = stroke
+        focusPaint.color = tokens.focusRing
+        focusRect.set(stroke, stroke, width - stroke, height - stroke)
+        canvas.drawRoundRect(focusRect, StudioUiChrome.dpF(context, 12f), StudioUiChrome.dpF(context, 12f), focusPaint)
+    }
+
+    private fun drawWrappedKaraoke(
+        canvas: Canvas,
+        line: LyricLine,
+        activeWordIdx: Int,
+        startX: Float,
+        firstBaselineY: Float,
+        rowStep: Float,
+        maxW: Float
+    ) {
         var x = startX
-        var y = startY
-        val lineStep = activePaint.textSize * 1.24f
-        var row = 0
+        var y = firstBaselineY
         line.words.forEachIndexed { idx, lyricWord ->
             val p = if (idx <= activeWordIdx) karaokeHighlightPaint else activePaint
             val w = p.measureText(lyricWord.text)
-            if (x > startX && x + w > startX + maxW && row == 0) {
+            if (x > startX && x + w > startX + maxW) {
                 x = startX
-                y += lineStep
-                row++
+                y += rowStep
             }
             canvas.drawText(lyricWord.text, x, y, p)
             x += w
@@ -240,7 +296,11 @@ class SyncedLyricsView(context: Context) : View(context) {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val lines = controller.getLyrics().lines
         if (lines.isEmpty()) return super.onTouchEvent(event)
-        val spacing = slotHeightPx()
+        val approxSpacing = if (lastBlocks.isNotEmpty()) {
+            (lastBlocks.last().bottomY - lastBlocks.first().topY) / lastBlocks.size
+        } else {
+            StudioUiChrome.dpF(context, 48f)
+        }.coerceAtLeast(24f)
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -253,7 +313,7 @@ class SyncedLyricsView(context: Context) : View(context) {
                 val dy = event.y - lastTouchY
                 if (abs(event.y - touchStartY) > 12f) isDragging = true
                 if (isDragging) {
-                    manualScrollOffsetLines = (manualScrollOffsetLines - dy / spacing)
+                    manualScrollOffsetLines = (manualScrollOffsetLines - dy / approxSpacing)
                         .coerceIn(0f, lines.lastIndex.toFloat())
                     controller.onUserManualScroll(manualScrollOffsetLines.toInt())
                     onManualScrollStateChanged?.invoke(false)
@@ -264,13 +324,8 @@ class SyncedLyricsView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_UP -> {
                 if (!isDragging) {
-                    var tappedIdx = -1
-                    for (i in lines.indices) {
-                        if (event.y in lineTops.getOrElse(i) { 0f }..lineBottoms.getOrElse(i) { 0f }) {
-                            tappedIdx = i
-                            break
-                        }
-                    }
+                    val contentY = event.y - lastScrollTranslateY
+                    val tappedIdx = LyricLayoutEngine.findLineIndexAtY(lastBlocks, contentY)
                     val seekMs = controller.onLineTapped(tappedIdx)
                     if (seekMs != null) {
                         onSeekRequested?.invoke(seekMs)

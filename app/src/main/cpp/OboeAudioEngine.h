@@ -63,6 +63,7 @@ public:
     void setReplayGainDb(float replayGainDb);
     void setVolume(float linearGain);
     float getVolume() const;
+    size_t getActiveChannelCount() const;
 
     /**
      * @brief Copies recent mono samples captured from the output tap for live spectrogram rendering.

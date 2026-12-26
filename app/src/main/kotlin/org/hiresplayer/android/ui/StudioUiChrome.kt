@@ -20,7 +20,6 @@ import org.hiresplayer.core.theme.SonoraDesignTokens
 import org.hiresplayer.core.theme.StudioColorTokens
 import org.hiresplayer.core.theme.StudioTypographySpec
 import kotlin.math.cos
-import kotlin.math.min
 import kotlin.math.sin
 
 /** Vector geometric icons rendered cleanly on Canvas — zero raw emojis. */
@@ -79,7 +78,6 @@ object StudioUiChrome {
         strokeDp: Float = 1f
     ): Drawable {
         val radiusPx = dpF(context, radiusDp)
-        val strokePx = dp(context, strokeDp).coerceAtLeast(1)
         val focusPx = dp(context, StudioTypographySpec.FOCUS_RING_DP.toFloat()).coerceAtLeast(2)
 
         val focused = GradientDrawable().apply {
@@ -92,7 +90,10 @@ object StudioUiChrome {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = radiusPx
             setColor(fillColor)
-            setStroke(strokePx, strokeColor)
+            if (strokeDp > 0f) {
+                val strokePx = dp(context, strokeDp).coerceAtLeast(1)
+                setStroke(strokePx, strokeColor)
+            }
         }
         val states = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_focused), focused)
@@ -203,6 +204,12 @@ class StudioIconButton(
         color = tokens.focusRing
     }
 
+    private val repeatBadgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = iconTint
+        textAlign = Paint.Align.CENTER
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+    }
+
     private val path = Path()
     private val rect = RectF()
 
@@ -221,10 +228,18 @@ class StudioIconButton(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val minPx = StudioUiChrome.dp(context, StudioTypographySpec.MIN_TOUCH_TARGET_DP.toFloat())
-        val w = resolveSize(minPx, widthMeasureSpec).coerceAtLeast(minPx)
-        val h = resolveSize(minPx, heightMeasureSpec).coerceAtLeast(minPx)
-        setMeasuredDimension(w, h)
+        if (isClickable || isFocusable) {
+            val minPx = StudioUiChrome.dp(context, StudioTypographySpec.MIN_TOUCH_TARGET_DP.toFloat())
+            val w = resolveSize(minPx, widthMeasureSpec).coerceAtLeast(minPx)
+            val h = resolveSize(minPx, heightMeasureSpec).coerceAtLeast(minPx)
+            setMeasuredDimension(w, h)
+        } else {
+            val fallbackPx = StudioUiChrome.dp(context, 24f)
+            setMeasuredDimension(
+                resolveSize(fallbackPx, widthMeasureSpec),
+                resolveSize(fallbackPx, heightMeasureSpec)
+            )
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -233,7 +248,7 @@ class StudioIconButton(
         val cy = height / 2f
         val s = StudioUiChrome.dpF(context, iconSizeDp)
         val r = s / 2f
-        strokePaint.strokeWidth = StudioUiChrome.dpF(context, 1.9f).coerceAtLeast(2f)
+        strokePaint.strokeWidth = StudioUiChrome.dpF(context, 1.6f).coerceAtLeast(1.8f)
         strokePaint.color = iconTint
         fillPaint.color = iconTint
 
@@ -287,7 +302,6 @@ class StudioIconButton(
                 path.lineTo(cx + r * 0.2f, cy - r * 0.42f)
                 path.lineTo(cx + r * 0.72f, cy - r * 0.42f)
                 canvas.drawPath(path, strokePaint)
-                // Arrow tips
                 canvas.drawLine(cx + r * 0.50f, cy - r * 0.62f, cx + r * 0.74f, cy - r * 0.42f, strokePaint)
                 canvas.drawLine(cx + r * 0.50f, cy - r * 0.22f, cx + r * 0.74f, cy - r * 0.42f, strokePaint)
                 canvas.drawLine(cx + r * 0.50f, cy + r * 0.22f, cx + r * 0.74f, cy + r * 0.42f, strokePaint)
@@ -296,17 +310,12 @@ class StudioIconButton(
             StudioIcon.REPEAT, StudioIcon.REPEAT_ONE -> {
                 rect.set(cx - r * 0.76f, cy - r * 0.46f, cx + r * 0.76f, cy + r * 0.46f)
                 canvas.drawRoundRect(rect, r * 0.28f, r * 0.28f, strokePaint)
-                // Arrow tip top right
                 canvas.drawLine(cx + r * 0.16f, cy - r * 0.70f, cx + r * 0.42f, cy - r * 0.46f, strokePaint)
                 canvas.drawLine(cx + r * 0.16f, cy - r * 0.22f, cx + r * 0.42f, cy - r * 0.46f, strokePaint)
                 if (icon == StudioIcon.REPEAT_ONE) {
-                    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = iconTint
-                        textSize = r * 0.95f
-                        textAlign = Paint.Align.CENTER
-                        isFakeBoldText = true
-                    }
-                    canvas.drawText("1", cx, cy + r * 0.34f, textPaint)
+                    repeatBadgePaint.color = iconTint
+                    repeatBadgePaint.textSize = r * 0.92f
+                    canvas.drawText("1", cx, cy + r * 0.34f, repeatBadgePaint)
                 }
             }
             StudioIcon.HEART_OUTLINE, StudioIcon.HEART_FILLED -> {
@@ -369,8 +378,8 @@ class StudioIconButton(
         if (isFocused && showFocusRingWhenFocused) {
             focusPaint.strokeWidth = StudioUiChrome.dpF(context, StudioTypographySpec.FOCUS_RING_DP.toFloat()).coerceAtLeast(2f)
             val pad = focusPaint.strokeWidth
-            rect.set(pad, pad, min(width, width).toFloat() - pad, height.toFloat() - pad)
-            canvas.drawRoundRect(rect, StudioUiChrome.dpF(context, 6f), StudioUiChrome.dpF(context, 6f), focusPaint)
+            rect.set(pad, pad, width.toFloat() - pad, height.toFloat() - pad)
+            canvas.drawRoundRect(rect, StudioUiChrome.dpF(context, 10f), StudioUiChrome.dpF(context, 10f), focusPaint)
         }
     }
 

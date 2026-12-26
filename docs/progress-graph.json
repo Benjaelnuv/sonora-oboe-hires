@@ -2,7 +2,7 @@
   "project": "SonoraOboe",
   "license": "MIT",
   "mode": "100% Local-First",
-  "updated_at": "2026-12-25T17:54:26+00:00",
+  "updated_at": "2026-12-26T03:01:15+00:00",
   "nodes": [
     {
       "id": "N0_INIT",
@@ -208,10 +208,10 @@
       "model_tier": "executor",
       "age_range": "18-45",
       "status": "done",
-      "tests_passed": 149,
+      "tests_passed": 158,
       "tests_failed": 0,
-      "notes": "Corrida limpia post-rediseño Mornye: 87/87 JUnit4 + 62/62 C++17 CTest (149/149 PASS, 0 warnings).",
-      "updated_at": "2026-12-25T17:54:26+00:00"
+      "notes": "Corrida limpia post-auditoria multi-skill (frontend-master-architect, unslop, android-kotlin-hub): 93/93 JUnit4 (8 suites) + 65/65 C++17 CTest (158/158 PASS, 0 warnings).",
+      "updated_at": "2026-12-26T03:01:15+00:00"
     },
     {
       "id": "N9_RELEASE_APK",
@@ -223,8 +223,8 @@
       "status": "done",
       "tests_passed": 0,
       "tests_failed": 0,
-      "notes": "APK beta 1.0.apk (717 KB, v3 signed, SHA-256 d349784d3a6e998b7474efde91975c0aa8fc781b123cb7b8b25c338cbbf0d041).",
-      "updated_at": "2026-12-25T17:54:26+00:00"
+      "notes": "APK beta 1.0.apk (733 KB, v3 signed, SHA-256 bb828bf8918cf012cdd37d455beefb76fe2779bd88f5720df14ab02916aa4496).",
+      "updated_at": "2026-12-26T03:01:15+00:00"
     }
   ],
   "edges": [

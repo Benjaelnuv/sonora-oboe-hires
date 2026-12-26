@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import org.hiresplayer.core.theme.SonoraDesignTokens
@@ -82,11 +83,36 @@ class WaveformSeekView(context: Context) : View(context) {
     private val regionPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val wavePath = Path()
     private val thumbRect = RectF()
+    private val tempRect = RectF()
 
     init {
         isClickable = true
         isFocusable = true
         contentDescription = "Barra de progreso ondulada y posición de reproducción"
+    }
+
+    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+        invalidate()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        val stepMs = 5_000L
+        return when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                val target = (positionMs + stepMs).coerceIn(0L, durationMs)
+                positionMs = target
+                onSeekRequested?.invoke(target)
+                true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                val target = (positionMs - stepMs).coerceIn(0L, durationMs)
+                positionMs = target
+                onSeekRequested?.invoke(target)
+                true
+            }
+            else -> super.onKeyDown(keyCode, event)
+        }
     }
 
     fun setTrackSeed(@Suppress("UNUSED_PARAMETER") seed: String) {
@@ -110,7 +136,7 @@ class WaveformSeekView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val padH = StudioUiChrome.dpF(context, 10f)
+        val padH = StudioUiChrome.dpF(context, 12f)
         val usableW = (width - padH * 2f).coerceAtLeast(24f)
         val centerY = height / 2f
         val progress = (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
@@ -123,8 +149,9 @@ class WaveformSeekView(context: Context) : View(context) {
             val xa = padH + usableW * (a.toFloat() / durationMs).coerceIn(0f, 1f)
             val xb = padH + usableW * (b.toFloat() / durationMs).coerceIn(0f, 1f)
             regionPaint.color = (tokens.accentHiRes and 0x00FFFFFF) or 0x33000000
+            tempRect.set(xa, centerY - StudioUiChrome.dpF(context, 12f), xb, centerY + StudioUiChrome.dpF(context, 12f))
             canvas.drawRoundRect(
-                RectF(xa, centerY - StudioUiChrome.dpF(context, 11f), xb, centerY + StudioUiChrome.dpF(context, 11f)),
+                tempRect,
                 StudioUiChrome.dpF(context, 6f), StudioUiChrome.dpF(context, 6f), regionPaint
             )
         } else if (a != null) {
@@ -171,7 +198,7 @@ class WaveformSeekView(context: Context) : View(context) {
             }
         }
 
-        // Vertical pill handle thumb (4dp × 20dp, Mornye M3E style)
+        // Vertical pill handle thumb (4dp x 20dp, Mornye M3E style)
         val thumbW = StudioUiChrome.dpF(context, if (isDragging) 5.5f else 4f)
         val thumbH = StudioUiChrome.dpF(context, if (isDragging) 24f else 20f)
         thumbPaint.color = tokens.accentPrimary
@@ -182,12 +209,13 @@ class WaveformSeekView(context: Context) : View(context) {
         if (isFocused) {
             railPaint.strokeWidth = StudioUiChrome.dpF(context, 2f)
             railPaint.color = tokens.focusRing
-            canvas.drawRoundRect(RectF(2f, 2f, width - 2f, height - 2f), StudioUiChrome.dpF(context, 10f), StudioUiChrome.dpF(context, 10f), railPaint)
+            tempRect.set(2f, 2f, width - 2f, height - 2f)
+            canvas.drawRoundRect(tempRect, StudioUiChrome.dpF(context, 10f), StudioUiChrome.dpF(context, 10f), railPaint)
         }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        val padH = StudioUiChrome.dpF(context, 10f)
+        val padH = StudioUiChrome.dpF(context, 12f)
         val usableW = (width - padH * 2f).coerceAtLeast(1f)
         val ratio = ((event.x - padH) / usableW).coerceIn(0f, 1f)
         val targetMs = (ratio * durationMs).toLong()

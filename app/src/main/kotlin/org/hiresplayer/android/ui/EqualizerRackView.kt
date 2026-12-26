@@ -60,7 +60,9 @@ class EqualizerRackView(context: Context) : View(context) {
     private val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.MONOSPACE
-        isFakeBoldText = true
+    }
+    private val focusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
     }
     private val curvePath = Path()
     private val fillPath = Path()
@@ -68,7 +70,13 @@ class EqualizerRackView(context: Context) : View(context) {
 
     init {
         isClickable = true
+        isFocusable = true
         contentDescription = "Ecualizador gráfico de diez bandas"
+    }
+
+    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+        invalidate()
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -85,8 +93,8 @@ class EqualizerRackView(context: Context) : View(context) {
         val h = height.toFloat()
         val padL = StudioUiChrome.dpF(context, 16f)
         val padR = StudioUiChrome.dpF(context, 16f)
-        val topY = StudioUiChrome.dpF(context, 28f)
-        val bottomY = h - StudioUiChrome.dpF(context, 30f)
+        val topY = StudioUiChrome.dpF(context, 32f)
+        val bottomY = h - StudioUiChrome.dpF(context, 32f)
         val slotH = (bottomY - topY).coerceAtLeast(40f)
         val midY = topY + slotH / 2f
         val bandCount = bandLabels.size
@@ -146,8 +154,9 @@ class EqualizerRackView(context: Context) : View(context) {
         curvePaint.color = if (bitPerfectBypass) tokens.borderControl else tokens.accentPrimary
         canvas.drawPath(curvePath, curvePaint)
 
-        labelPaint.textSize = StudioUiChrome.spF(context, 9.5f)
-        val trackW = StudioUiChrome.dpF(context, 3f)
+        labelPaint.textSize = StudioUiChrome.spF(context, 11f)
+        labelPaint.fontFeatureSettings = "tnum"
+        val trackW = StudioUiChrome.dpF(context, 4f)
         val knobW = StudioUiChrome.dpF(context, 16f)
         val knobH = StudioUiChrome.dpF(context, 10f)
 
@@ -169,19 +178,27 @@ class EqualizerRackView(context: Context) : View(context) {
             canvas.drawRoundRect(rect, knobH / 2f, knobH / 2f, knobPaint)
 
             labelPaint.color = if (bitPerfectBypass) tokens.inkMuted else if (g != 0f) tokens.accentPrimary else tokens.inkMuted
-            canvas.drawText(String.format("%+.0f", g), x, topY - StudioUiChrome.dpF(context, 8f), labelPaint)
+            canvas.drawText(String.format("%+.0f", g), x, topY - StudioUiChrome.dpF(context, 10f), labelPaint)
 
             labelPaint.color = tokens.inkMuted
             canvas.drawText(bandLabels[i], x, h - StudioUiChrome.dpF(context, 10f), labelPaint)
         }
 
         if (bitPerfectBypass) {
-            badgePaint.color = (tokens.bgCanvas and 0x00FFFFFF) or 0xD8000000.toInt()
-            rect.set(padL, midY - StudioUiChrome.dpF(context, 17f), w - padR, midY + StudioUiChrome.dpF(context, 17f))
-            canvas.drawRoundRect(rect, StudioUiChrome.dpF(context, 17f), StudioUiChrome.dpF(context, 17f), badgePaint)
+            badgePaint.color = (tokens.bgCanvas and 0x00FFFFFF) or 0xE6000000.toInt()
+            rect.set(padL, midY - StudioUiChrome.dpF(context, 18f), w - padR, midY + StudioUiChrome.dpF(context, 18f))
+            canvas.drawRoundRect(rect, StudioUiChrome.dpF(context, 12f), StudioUiChrome.dpF(context, 12f), badgePaint)
             badgePaint.color = tokens.accentHiRes
             badgePaint.textSize = StudioUiChrome.spF(context, 11f)
-            canvas.drawText("BYPASS BIT-PERFECT ACTIVO", w / 2f, midY + StudioUiChrome.dpF(context, 4f), badgePaint)
+            canvas.drawText("Bypass Bit-Perfect activo", w / 2f, midY + StudioUiChrome.dpF(context, 4f), badgePaint)
+        }
+
+        if (isFocused) {
+            val stroke = StudioUiChrome.dpF(context, 2f).coerceAtLeast(2f)
+            focusPaint.strokeWidth = stroke
+            focusPaint.color = tokens.focusRing
+            rect.set(stroke, stroke, w - stroke, h - stroke)
+            canvas.drawRoundRect(rect, cardRadius - stroke * 0.5f, cardRadius - stroke * 0.5f, focusPaint)
         }
     }
 
@@ -189,8 +206,8 @@ class EqualizerRackView(context: Context) : View(context) {
         if (bitPerfectBypass) return false
         val padL = StudioUiChrome.dpF(context, 16f)
         val padR = StudioUiChrome.dpF(context, 16f)
-        val topY = StudioUiChrome.dpF(context, 28f)
-        val bottomY = height - StudioUiChrome.dpF(context, 30f)
+        val topY = StudioUiChrome.dpF(context, 32f)
+        val bottomY = height - StudioUiChrome.dpF(context, 32f)
         val slotH = (bottomY - topY).coerceAtLeast(1f)
         val colW = ((width - padL - padR) / bandLabels.size).coerceAtLeast(1f)
 

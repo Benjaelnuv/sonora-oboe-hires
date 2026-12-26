@@ -23,6 +23,11 @@ target_compile_options(sonora_oboe PRIVATE
     -Wextra
     -O3
     -ffast-math
+    -fvisibility=hidden
+)
+
+target_link_options(sonora_oboe PRIVATE
+    -Wl,--exclude-libs,ALL
 )
 
 target_link_libraries(sonora_oboe

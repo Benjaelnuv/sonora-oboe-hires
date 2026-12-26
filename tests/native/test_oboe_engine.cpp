@@ -168,6 +168,24 @@ void testFftCutoffs() {
     check(corrSelf > 0.999, "Pearson correlation of identical spectra is ~1.0");
 }
 
+void testActiveChannelCount() {
+    sonora::OboeAudioEngine engine;
+    sonora::HiResStreamConfig cfg;
+    cfg.sampleRate = 48000;
+
+    cfg.channelCount = 1;
+    check(engine.openStream(cfg) && engine.getActiveChannelCount() == 1,
+          "getActiveChannelCount reports mono (1) stream");
+
+    cfg.channelCount = 2;
+    check(engine.openStream(cfg) && engine.getActiveChannelCount() == 2,
+          "getActiveChannelCount reports stereo (2) stream");
+
+    cfg.channelCount = 6;
+    check(engine.openStream(cfg) && engine.getActiveChannelCount() == 6,
+          "getActiveChannelCount reports multichannel (6) stream");
+}
+
 }  // namespace
 
 int main() {
@@ -175,6 +193,7 @@ int main() {
     testExclusiveAndSharedFallback();
     testBitPerfectVsEqAndXRun();
     testUsbDacDisconnectRecovery();
+    testActiveChannelCount();
     testFftCutoffs();
     std::printf("TOTAL C++ OboeEngineBaseTests: passed=%d, failed=%d\n", gPassed, gFailed);
     return (gFailed == 0) ? 0 : 1;

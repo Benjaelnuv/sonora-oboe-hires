@@ -161,6 +161,13 @@ float OboeAudioEngine::getVolume() const {
     return mVolume.load(std::memory_order_relaxed);
 }
 
+size_t OboeAudioEngine::getActiveChannelCount() const {
+    if (mRingBuffer) {
+        return std::max<size_t>(1, mRingBuffer->getChannelCount());
+    }
+    return static_cast<size_t>(std::max<int32_t>(1, mConfig.channelCount));
+}
+
 size_t OboeAudioEngine::copyCaptureSamples(float* outMono, size_t maxSamples) {
     if (!mCaptureBuffer || !outMono || maxSamples == 0) return 0;
     return mCaptureBuffer->readFrames(outMono, maxSamples);

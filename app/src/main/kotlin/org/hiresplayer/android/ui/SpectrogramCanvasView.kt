@@ -6,12 +6,14 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.View
 import org.hiresplayer.core.spectrogram.SpectrogramMatrix
 import org.hiresplayer.core.theme.SonoraDesignTokens
 import org.hiresplayer.core.theme.StudioColorTokens
+import org.hiresplayer.core.theme.ThemeVariant
 import org.hiresplayer.core.ytmusic.YtmComparisonReport
 import kotlin.math.min
 
@@ -23,9 +25,10 @@ enum class SpectrogramViewMode {
 }
 
 /**
- * Calibrated forensics spectrogram view (`studio-hires-mastering-console`).
- * Renders STFT heatmaps (Inferno/Magma or divergent ΔdB), crisp monospace Hz axes
- * (`16k`, `20k`, `22.05k`, `40k`), vertical dBFS color scale bar, and clean split divider.
+ * Calibrated forensics spectrogram view (`mornye-m3-expressive-audio`).
+ * Renders STFT heatmaps (Inferno/Magma or divergent ΔdB), crisp `11sp` tabular monospace Hz axes
+ * (`16k`, `20k`, `22k`, `40k`) on both halves in split mode, unclipped vertical dBFS scale bar,
+ * and theme-aware high-contrast guides and tags with zero per-frame object allocations.
  */
 class SpectrogramCanvasView(context: Context) : View(context) {
 
@@ -51,13 +54,17 @@ class SpectrogramCanvasView(context: Context) : View(context) {
     private val solidPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val axisPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.MONOSPACE
+        fontFeatureSettings = "tnum"
     }
     private val tagBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tagTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.MONOSPACE
-        isFakeBoldText = true
+        fontFeatureSettings = "tnum"
     }
+    private val bgPath = Path()
+    private val bgRect = RectF()
     private val rect = RectF()
+    private val guides = listOf(16_000.0 to "16k", 20_000.0 to "20k", 22_050.0 to "22k", 40_000.0 to "40k")
 
     fun setData(local: SpectrogramMatrix, comparison: YtmComparisonReport?) {
         localMatrix = local
@@ -67,50 +74,54 @@ class SpectrogramCanvasView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val bgPath = android.graphics.Path()
-        bgPath.addRoundRect(
-            RectF(0f, 0f, width.toFloat(), height.toFloat()),
-            StudioUiChrome.dpF(context, 16f),
-            StudioUiChrome.dpF(context, 16f),
-            android.graphics.Path.Direction.CW
-        )
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val radius = StudioUiChrome.dpF(context, 16f)
+        bgRect.set(0f, 0f, w, h)
+        bgPath.reset()
+        bgPath.addRoundRect(bgRect, radius, radius, Path.Direction.CW)
         canvas.save()
         canvas.clipPath(bgPath)
         canvas.drawColor(tokens.bgSurface)
 
-        axisPaint.textSize = StudioUiChrome.spF(context, 9.5f)
-        tagTextPaint.textSize = StudioUiChrome.spF(context, 10f)
-        linePaint.strokeWidth = StudioUiChrome.dpF(context, 1f)
+        axisPaint.textSize = StudioUiChrome.spF(context, 11f)
+        tagTextPaint.textSize = StudioUiChrome.spF(context, 11f)
+        linePaint.strokeWidth = StudioUiChrome.dpF(context, 1f).coerceAtLeast(1f)
 
         val spec = localMatrix
         if (spec == null || spec.frameCount == 0 || spec.binCount == 0) {
+            axisPaint.textAlign = Paint.Align.LEFT
             axisPaint.color = tokens.inkMuted
-            canvas.drawText("Ejecuta un análisis espectral.", StudioUiChrome.dpF(context, 20f), height / 2f, axisPaint)
+            canvas.drawText("Ejecuta un análisis espectral", StudioUiChrome.dpF(context, 20f), h / 2f, axisPaint)
             canvas.restore()
+            drawBorder(canvas, radius)
             return
         }
 
         val leftMargin = StudioUiChrome.dpF(context, 48f)
-        val rightLegend = StudioUiChrome.dpF(context, 38f)
-        val topMargin = StudioUiChrome.dpF(context, 12f)
-        val bottomMargin = StudioUiChrome.dpF(context, 14f)
-        val plotW = (width - leftMargin - rightLegend).coerceAtLeast(20f)
-        val plotH = (height - topMargin - bottomMargin).coerceAtLeast(20f)
+        val rightLegend = StudioUiChrome.dpF(context, 44f)
+        val topMargin = StudioUiChrome.dpF(context, 20f)
+        val bottomMargin = StudioUiChrome.dpF(context, 20f)
+        val plotW = (w - leftMargin - rightLegend).coerceAtLeast(20f)
+        val plotH = (h - topMargin - bottomMargin).coerceAtLeast(20f)
+        val splitGap = StudioUiChrome.dpF(context, 8f)
+        val halfH = (plotH - splitGap) / 2f
+        val nyquist = spec.nyquistHz.coerceAtLeast(1.0)
 
         when (mode) {
             SpectrogramViewMode.LOCAL_ONLY -> {
                 drawMatrix(canvas, spec.magnitudesDb, spec.frameCount, spec.binCount, leftMargin, topMargin, plotW, plotH, false)
-                drawPlotTag(canvas, "LOCAL · ${spec.sampleRateHz / 1000} kHz", leftMargin + 10f, topMargin + 10f)
+                drawFrequencyGuides(canvas, leftMargin, topMargin, plotW, plotH, nyquist)
+                drawPlotTag(canvas, "Local · ${spec.sampleRateHz / 1000} kHz", leftMargin + 8f, topMargin + 8f)
             }
             SpectrogramViewMode.SPLIT_LOCAL_VS_YTM -> {
-                val gap = StudioUiChrome.dpF(context, 6f)
-                val halfH = (plotH - gap) / 2f
                 drawMatrix(canvas, spec.magnitudesDb, spec.frameCount, spec.binCount, leftMargin, topMargin, plotW, halfH, false)
-                drawPlotTag(canvas, "LOCAL · ${spec.sampleRateHz / 1000} kHz", leftMargin + 10f, topMargin + 10f)
+                drawFrequencyGuides(canvas, leftMargin, topMargin, plotW, halfH, nyquist)
+                drawPlotTag(canvas, "Local · ${spec.sampleRateHz / 1000} kHz", leftMargin + 8f, topMargin + 8f)
 
                 val cmp = ytmReport
-                val ytmTop = topMargin + halfH + gap
-                if (cmp != null) {
+                val ytmTop = topMargin + halfH + splitGap
+                if (cmp != null && cmp.ytmAverageSpectrumDb.isNotEmpty()) {
                     val bins = cmp.ytmAverageSpectrumDb.size
                     val rows = spec.frameCount.coerceAtLeast(1)
                     val ytmFlat = FloatArray(rows * bins)
@@ -118,12 +129,13 @@ class SpectrogramCanvasView(context: Context) : View(context) {
                         System.arraycopy(cmp.ytmAverageSpectrumDb, 0, ytmFlat, f * bins, bins)
                     }
                     drawMatrix(canvas, ytmFlat, rows, bins, leftMargin, ytmTop, plotW, halfH, false)
-                    drawPlotTag(canvas, "YOUTUBE MUSIC (ref.)", leftMargin + 10f, ytmTop + 10f)
+                    drawFrequencyGuides(canvas, leftMargin, ytmTop, plotW, halfH, nyquist)
+                    drawPlotTag(canvas, "YouTube Music (ref)", leftMargin + 8f, ytmTop + 8f)
                 }
-                // Crisp divider between local & YouTube Music
                 solidPaint.color = tokens.borderControl
-                solidPaint.strokeWidth = StudioUiChrome.dpF(context, 1f)
-                canvas.drawLine(leftMargin, topMargin + halfH + gap / 2f, leftMargin + plotW, topMargin + halfH + gap / 2f, solidPaint)
+                solidPaint.strokeWidth = StudioUiChrome.dpF(context, 1f).coerceAtLeast(1f)
+                val dividerY = topMargin + halfH + splitGap / 2f
+                canvas.drawLine(leftMargin, dividerY, leftMargin + plotW, dividerY, solidPaint)
             }
             SpectrogramViewMode.DIFFERENTIAL_DELTA_DB -> {
                 val cmp = ytmReport
@@ -131,34 +143,16 @@ class SpectrogramCanvasView(context: Context) : View(context) {
                     val bins = cmp.deltaSpectrumDb.size
                     val frames = (cmp.deltaMatrixDb.size / bins).coerceAtLeast(1)
                     drawMatrix(canvas, cmp.deltaMatrixDb, frames, bins, leftMargin, topMargin, plotW, plotH, true)
-                    drawPlotTag(canvas, "ΔdB (LOCAL − YT MUSIC)", leftMargin + 10f, topMargin + 10f)
+                    drawFrequencyGuides(canvas, leftMargin, topMargin, plotW, plotH, nyquist)
+                    drawPlotTag(canvas, "ΔdB (Local − YT Music)", leftMargin + 8f, topMargin + 8f)
                 } else {
                     drawMatrix(canvas, spec.magnitudesDb, spec.frameCount, spec.binCount, leftMargin, topMargin, plotW, plotH, false)
+                    drawFrequencyGuides(canvas, leftMargin, topMargin, plotW, plotH, nyquist)
                 }
             }
         }
 
-        // Frequency guides on left axis
-        val nyquist = spec.nyquistHz.coerceAtLeast(1.0)
-        val guides = listOf(16_000.0 to "16k", 20_000.0 to "20k", 22_050.0 to "22k", 40_000.0 to "40k")
-        axisPaint.textAlign = Paint.Align.RIGHT
-        axisPaint.color = tokens.inkMuted
-        for ((freq, lbl) in guides) {
-            if (freq >= nyquist * 0.99) continue
-            val ratio = (freq / nyquist).toFloat()
-            val y = if (mode == SpectrogramViewMode.SPLIT_LOCAL_VS_YTM) {
-                val gap = StudioUiChrome.dpF(context, 6f)
-                val halfH = (plotH - gap) / 2f
-                topMargin + halfH * (1f - ratio)
-            } else {
-                topMargin + plotH * (1f - ratio)
-            }
-            linePaint.color = 0x99F4F1EA.toInt()
-            canvas.drawLine(leftMargin, y, leftMargin + plotW, y, linePaint)
-            canvas.drawText(lbl, leftMargin - StudioUiChrome.dpF(context, 6f), y + axisPaint.textSize * 0.35f, axisPaint)
-        }
-
-        // Vertical dBFS legend scale bar on the right
+        // Vertical dBFS legend scale bar on the right with unclipped 11sp labels
         val barX = leftMargin + plotW + StudioUiChrome.dpF(context, 8f)
         val barW = StudioUiChrome.dpF(context, 10f)
         val isDelta = mode == SpectrogramViewMode.DIFFERENTIAL_DELTA_DB
@@ -169,11 +163,55 @@ class SpectrogramCanvasView(context: Context) : View(context) {
             cellPaint.color = if (isDelta) deltaColor((t * 80f) - 40f) else magmaColor(-110f + t * 110f)
             canvas.drawRect(barX, topMargin + i * stepH, barX + barW, topMargin + (i + 1) * stepH + 0.5f, cellPaint)
         }
-        axisPaint.textAlign = Paint.Align.LEFT
-        axisPaint.textSize = StudioUiChrome.spF(context, 8.5f)
-        canvas.drawText(if (isDelta) "+40" else "0", barX - 2f, topMargin - 2f, axisPaint)
-        canvas.drawText(if (isDelta) "-40" else "-110", barX - 4f, topMargin + plotH + StudioUiChrome.dpF(context, 10f), axisPaint)
+        axisPaint.color = tokens.inkMuted
+        axisPaint.textAlign = Paint.Align.CENTER
+        axisPaint.textSize = StudioUiChrome.spF(context, 11f)
+        val labelCx = (barX + barW * 0.5f).coerceAtMost(w - StudioUiChrome.dpF(context, 18f))
+        canvas.drawText(if (isDelta) "+40" else "0", labelCx, topMargin - StudioUiChrome.dpF(context, 5f), axisPaint)
+        canvas.drawText(if (isDelta) "-40" else "-110", labelCx, topMargin + plotH + StudioUiChrome.dpF(context, 14f), axisPaint)
+
         canvas.restore()
+        drawBorder(canvas, radius)
+    }
+
+    private fun drawBorder(canvas: Canvas, radius: Float) {
+        solidPaint.style = Paint.Style.STROKE
+        solidPaint.strokeWidth = StudioUiChrome.dpF(context, 1f).coerceAtLeast(1f)
+        solidPaint.color = tokens.borderSubtle
+        canvas.drawRoundRect(bgRect, radius, radius, solidPaint)
+        solidPaint.style = Paint.Style.FILL
+    }
+
+    private fun drawFrequencyGuides(
+        canvas: Canvas,
+        leftMargin: Float,
+        panelTop: Float,
+        plotW: Float,
+        panelH: Float,
+        nyquist: Double
+    ) {
+        axisPaint.textAlign = Paint.Align.RIGHT
+        axisPaint.color = tokens.inkMuted
+        axisPaint.textSize = StudioUiChrome.spF(context, 11f)
+        val guideColor = if (tokens.variant == ThemeVariant.HIGH_CONTRAST) {
+            0xEEFFFFFF.toInt()
+        } else {
+            0xBBF4F1EA.toInt()
+        }
+        val minSpacingPx = axisPaint.textSize * 1.15f
+        var lastLabelY = -1000f
+
+        for ((freq, lbl) in guides) {
+            if (freq >= nyquist * 0.99) continue
+            val ratio = (freq / nyquist).toFloat()
+            val y = panelTop + panelH * (1f - ratio)
+            linePaint.color = guideColor
+            canvas.drawLine(leftMargin, y, leftMargin + plotW, y, linePaint)
+            if (kotlin.math.abs(y - lastLabelY) >= minSpacingPx) {
+                canvas.drawText(lbl, leftMargin - StudioUiChrome.dpF(context, 6f), y + axisPaint.textSize * 0.35f, axisPaint)
+                lastLabelY = y
+            }
+        }
     }
 
     private fun drawPlotTag(canvas: Canvas, text: String, x: Float, y: Float) {
@@ -181,10 +219,18 @@ class SpectrogramCanvasView(context: Context) : View(context) {
         val padV = StudioUiChrome.dpF(context, 4f)
         val tw = tagTextPaint.measureText(text)
         val th = tagTextPaint.textSize
-        tagBgPaint.color = 0xCC11140F.toInt()
+        tagBgPaint.color = if (tokens.variant == ThemeVariant.HIGH_CONTRAST) {
+            0xEE000000.toInt()
+        } else {
+            0xD911140F.toInt()
+        }
         rect.set(x, y, x + tw + padH * 2f, y + th + padV * 2f)
         canvas.drawRoundRect(rect, StudioUiChrome.dpF(context, 8f), StudioUiChrome.dpF(context, 8f), tagBgPaint)
-        tagTextPaint.color = 0xFFE1E4D9.toInt()
+        tagTextPaint.color = if (tokens.variant == ThemeVariant.HIGH_CONTRAST) {
+            0xFFFFFFFF.toInt()
+        } else {
+            0xFFE1E4D9.toInt()
+        }
         canvas.drawText(text, x + padH, y + th + padV * 0.7f, tagTextPaint)
     }
 

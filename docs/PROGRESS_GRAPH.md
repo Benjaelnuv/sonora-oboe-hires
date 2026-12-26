@@ -1,9 +1,9 @@
 # Grafo de Progreso — SonoraOboe
 
-- **Actualizado (UTC):** `2026-12-25T17:54:26+00:00`
+- **Actualizado (UTC):** `2026-12-26T03:01:15+00:00`
 - **Licencia:** `MIT` · **Modo:** `100% Local-First`
 - **Nodos completados:** `14 / 14`
-- **Pruebas unitarias acumuladas (por nodo):** `447` aprobadas · `0` fallidas
+- **Pruebas unitarias acumuladas (por nodo):** `456` aprobadas · `0` fallidas
 
 ```mermaid
 flowchart TD
@@ -19,7 +19,7 @@ flowchart TD
     N6_HELIUM_4["N6.4: Helium 4 (Camila, 38a) (35-40a) [DONE | 14 OK / 0 ERR]"]
     N6_HELIUM_5["N6.5: Helium 5 (Roberto, 44a) (41-45a) [DONE | 13 OK / 0 ERR]"]
     N7_NEON_CONSOLIDATION["N7: Consolidacion Neon (18-45a) [DONE | 140 OK / 0 ERR]"]
-    N8_FINAL_VERIFICATION["N8: Verificacion Final y Artefactos (18-45a) [DONE | 149 OK / 0 ERR]"]
+    N8_FINAL_VERIFICATION["N8: Verificacion Final y Artefactos (18-45a) [DONE | 158 OK / 0 ERR]"]
     N9_RELEASE_APK["N9: Compilacion APK Release beta 1.0 (18-45a) [DONE]"]
 
     N0_INIT --> N1_OBOE_CPP
@@ -78,5 +78,5 @@ flowchart TD
 | `N6_HELIUM_4` | QA Persona | `helium-persona-tester-4` | Helium (flash) | 35-40 | `done` | 14 | 0 | Camila (38a): 14/14 OK tras fix DEF-H4-01/02 en AudioHeaderParser.kt (guardas Int overflow en WAV/Vorbis). |
 | `N6_HELIUM_5` | QA Persona | `helium-persona-tester-5` | Helium (flash) | 41-45 | `done` | 13 | 0 | Roberto (44a): 13/13 OK tras fix DEF-H5-01/02 en PlayerController.kt (prev/next preservan PLAYING). |
 | `N7_NEON_CONSOLIDATION` | QA Merge | `neon-qa-lead` | Neon (pro) | 18-45 | `done` | 140 | 0 | 3 causas raiz corregidas + CMakeLists actualizado + UNIT_TEST_REPORT.md. Verificacion offline: 78 JUnit4 (6/6) + 62 C++17 (2/2 CTest) = 140 OK / 0 ERR. |
-| `N8_FINAL_VERIFICATION` | Release | `Agent` | executor | 18-45 | `done` | 149 | 0 | Corrida limpia post-rediseño Mornye: 87/87 JUnit4 + 62/62 C++17 CTest (149/149 PASS, 0 warnings). |
-| `N9_RELEASE_APK` | Release APK | `Agent` | executor | 18-45 | `done` | 0 | 0 | APK beta 1.0.apk (717 KB, v3 signed, SHA-256 d349784d3a6e998b7474efde91975c0aa8fc781b123cb7b8b25c338cbbf0d041). |
+| `N8_FINAL_VERIFICATION` | Release | `Agent` | executor | 18-45 | `done` | 158 | 0 | Corrida limpia post-auditoria multi-skill (frontend-master-architect, unslop, android-kotlin-hub): 93/93 JUnit4 (8 suites) + 65/65 C++17 CTest (158/158 PASS, 0 warnings). |
+| `N9_RELEASE_APK` | Release APK | `Agent` | executor | 18-45 | `done` | 0 | 0 | APK beta 1.0.apk (733 KB, v3 signed, SHA-256 bb828bf8918cf012cdd37d455beefb76fe2779bd88f5720df14ab02916aa4496). |
